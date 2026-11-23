@@ -63,7 +63,7 @@ class MainWindow(QMainWindow):
         # Текущая роль пользователя
         self.current_role = user_role
 
-        self.setWindowTitle(f"Система анализа спектров - [{self.current_role}]")
+        self.setWindowTitle(f"Аналитик - [{self.current_role}]")
         self.setMinimumSize(1200, 800)
         self.resize(1200, 800)
 
