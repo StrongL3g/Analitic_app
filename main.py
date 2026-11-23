@@ -175,8 +175,7 @@ class MainWindow(QMainWindow):
         # Главный экран — доступен всем
         self.tree.addTopLevelItem(self.create_menu_item("Главный", "dashboard"))
 
-        # --- Управление измерениями / продуктами / данными ---
-        # Доступно: админ и аналитик
+        # --- Аналитик и Инженер-программист: полный рабочий набор ---
         if role in ("Инженер-программист", "Аналитик"):
             measurement_item = self.create_menu_item("Управление измерениями", "measurement")
             measurement_item.addChild(self.create_menu_item("Спектральные линии", "lines"))
@@ -200,26 +199,37 @@ class MainWindow(QMainWindow):
             data_item.addChild(self.create_menu_item("Отчет", "report"))
             data_item.addChild(self.create_menu_item("Сравнение моделей", "compare_models"))
 
+            cfg_item = self.create_menu_item("Конфигуратор", "cfg_main")
+            cfg_item.addChild(self.create_menu_item("Приборы", "cfg_ac"))
+            cfg_item.addChild(self.create_menu_item("Продукты", "cfg_pr"))
+            cfg_item.addChild(self.create_menu_item("Пробоотборники", "cfg_sp"))
+
             self.tree.addTopLevelItem(measurement_item)
             self.tree.addTopLevelItem(products_item)
             self.tree.addTopLevelItem(data_item)
+            self.tree.addTopLevelItem(cfg_item)
 
-        # --- Для гостя — только просмотр отчётов ---
-        if role == "Гость":
+        # --- Оператор: отчёты, нормативы, сравнение моделей ---
+        if role == "Оператор":
             reports_item = self.create_menu_item("Отчёты", "reports")
             reports_item.addChild(self.create_menu_item("Отчет", "report"))
             reports_item.addChild(self.create_menu_item("Нормативы", "standards"))
             reports_item.addChild(self.create_menu_item("Сравнение моделей", "compare_models"))
             self.tree.addTopLevelItem(reports_item)
 
-        # --- Конфигуратор и системные разделы — только админу ---
-        if role == "Инженер-программист":
-            cfg_item = self.create_menu_item("Конфигуратор", "cfg_main")
-            cfg_item.addChild(self.create_menu_item("Приборы", "cfg_ac"))
-            cfg_item.addChild(self.create_menu_item("Продукты", "cfg_pr"))
-            cfg_item.addChild(self.create_menu_item("Пробоотборники", "cfg_sp"))
-            self.tree.addTopLevelItem(cfg_item)
+        # --- Гость: только отчёт ---
+        if role == "Гость":
+            reports_item = self.create_menu_item("Отчёты", "reports")
+            reports_item.addChild(self.create_menu_item("Отчет", "report"))
+            self.tree.addTopLevelItem(reports_item)
 
+        # --- Администратор: настройки и журнал ---
+        if role == "Администратор":
+            self.tree.addTopLevelItem(self.create_menu_item("Настройки", "settings"))
+            self.tree.addTopLevelItem(self.create_menu_item("Журнал", "logs"))
+
+        # --- Инженер-программист: системные разделы ---
+        if role == "Инженер-программист":
             self.tree.addTopLevelItem(self.create_menu_item("Настройки", "settings"))
             self.tree.addTopLevelItem(self.create_menu_item("Пользователи", "users"))
             self.tree.addTopLevelItem(self.create_menu_item("Журнал", "logs"))
