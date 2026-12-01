@@ -323,6 +323,25 @@ class RecalcPage(QWidget):
         except Exception as e:
             print(f"Ошибка загрузки элементов: {e}")
 
+    def _load_normative_from_db(self, pr_nmb, el_nmb):
+        """Подтягивает норматив ΔC (delta_c_01) из set08 для продукта/элемента.
+        Возвращает строку для поля ввода или None, если норматива нет."""
+        try:
+            row = self.db.fetch_one(
+                "SELECT delta_c_01 FROM set08 WHERE pr_nmb = ? AND el_nmb = ?",
+                [pr_nmb, el_nmb]
+            )
+            if row is None or row["delta_c_01"] is None:
+                return None
+            val = float(row["delta_c_01"])
+            # 0.0 в set08 — это "не задан", а не реальный норматив
+            if val == 0.0:
+                return None
+            return f"{val:.6g}"
+        except Exception as e:
+            print(f"Ошибка подтягивания норматива: {e}")
+            return None
+
     def open_sample_dialog(self):
         dialog = SampleDialog(self.db, self)
         if dialog.exec(): self.load_data()
@@ -353,6 +372,16 @@ class RecalcPage(QWidget):
                 self.raw_buffer = []
                 self._clear_ui_empty()
                 return
+
+            # --- НОВОЕ: подтягиваем норматив ΔC из списка нормативов ---
+            # Срабатывает при любом вызове load_data(), т.е. при смене:
+            # элемента, модели, типа пробы, выгрузки (диалог выборки).
+            norm_text = self._load_normative_from_db(pr_nmb, el_nmb)
+            if norm_text is not None:
+                self.norm_stdev_edit.blockSignals(True)
+                self.norm_stdev_edit.setText(norm_text)
+                self.norm_stdev_edit.blockSignals(False)
+            # -----------------------------------------------------------
 
             mdl_nmb = self.combo_model.currentIndex() + 1
             el_set_row = self.db.fetch_one(
