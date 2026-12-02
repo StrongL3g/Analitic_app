@@ -791,7 +791,7 @@ class RecalcPage(QWidget):
         # F-критерий (строки 11 и 12)
         if norm_stdev > 0:
             self.stats_table.item(11, 1).setText(f"{f_calc:.4f}")
-            f_status = "Норма — СКО в пределах норматива" if f_calc < f_table else "Не норма — превышение норматива СКО"
+            f_status = "Норма" if f_calc < f_table else "Не норма"
             self.stats_table.item(12, 1).setText(f"{f_table:.4f} ({f_status})")
             color_f = QColor("#dcfce7") if f_calc < f_table else QColor("#fee2e2")
             self.stats_table.item(11, 1).setBackground(color_f)
