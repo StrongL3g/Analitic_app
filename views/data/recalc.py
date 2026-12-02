@@ -132,18 +132,50 @@ class RecalcPage(QWidget):
         # --- Центральная ---
         mid_top_group = QGroupBox("Статистика и Критерии")
         mid_top_layout = QVBoxLayout()
-        self.stats_table = QTableWidget(11, 2)
+        self.stats_table = QTableWidget(13, 2)
         self.stats_table.setHorizontalHeaderLabels(["Показатель", "Значение / Статус"])
         self.stats_table.verticalHeader().setVisible(False)
         self.stats_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        stat_labels = ["Среднее ΔC", "Отн. ΔC (%)", "СКО ΔC", "Отн. СКО ΔC (%)", "Смин", "Смакс", "Ссред",
-                       "t-расч (Стьюдент)", "t-табл (Стьюдент)", "F-расч (Фишер)", "F-табл (Фишер)"]
-        for row, label in enumerate(stat_labels):
+
+        # (row, label) — обычные строки статистики
+        stat_rows = [
+            (0, "Среднее ΔC"),
+            (1, "Отн. ΔC (%)"),
+            (2, "СКО ΔC"),
+            (3, "Отн. СКО ΔC (%)"),
+            (4, "Смин"),
+            (5, "Смакс"),
+            (6, "Ссред"),
+            (8, "t-расч (Стьюдент)"),
+            (9, "t-табл (Стьюдент)"),
+            (11, "F-расч (Фишер)"),
+            (12, "F-табл (Фишер)"),
+        ]
+        # строки-разделители (заголовки над блоками критериев)
+        section_rows = {
+            7: "Оценка систематической погрешности",
+            10: "Сравнение СКО с нормативом",
+        }
+
+        for row, label in stat_rows:
             item = QTableWidgetItem(label)
             item.setBackground(Qt.GlobalColor.lightGray)
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.stats_table.setItem(row, 0, item)
             self.stats_table.setItem(row, 1, QTableWidgetItem("-"))
+
+        for row, label in section_rows.items():
+            item = QTableWidgetItem(label)
+            item.setBackground(QColor("#dbeafe"))
+            f = item.flags() & ~Qt.ItemFlag.ItemIsEditable
+            item.setFlags(f)
+            item.setTextAlignment(Qt.AlignCenter)
+            self.stats_table.setItem(row, 0, item)
+            item_val = QTableWidgetItem("")
+            item_val.setBackground(QColor("#dbeafe"))
+            item_val.setFlags(f)
+            self.stats_table.setItem(row, 1, item_val)
+
         mid_top_layout.addWidget(self.stats_table)
         mid_top_group.setLayout(mid_top_layout)
 
@@ -257,8 +289,8 @@ class RecalcPage(QWidget):
         self.tabs.setTabText(0, "Рабочая выборка (0)")
         self.tabs.setTabText(1, "Исключенные строки (0)")
 
-        # Статистика
-        for row in range(11):
+        # Статистика (строки 7 и 10 — разделители, их не трогаем)
+        for row in [0, 1, 2, 3, 4, 5, 6, 8, 9, 11, 12]:
             try:
                 self.stats_table.item(row, 1).setText("-")
                 self.stats_table.item(row, 1).setBackground(Qt.GlobalColor.white)
@@ -695,7 +727,7 @@ class RecalcPage(QWidget):
     def _update_statistics(self, c_chem, c_calc, dc):
         m = len(dc)
         if m < 2:
-            for row in range(11):
+            for row in [0, 1, 2, 3, 4, 5, 6, 8, 9, 11, 12]:
                 try:
                     self.stats_table.item(row, 1).setText("-")
                     self.stats_table.item(row, 1).setBackground(Qt.GlobalColor.white)
@@ -748,24 +780,27 @@ class RecalcPage(QWidget):
         self.stats_table.item(5, 1).setText(f"{max_val:.2f}")
         self.stats_table.item(6, 1).setText(f"{(max_val + min_val) / 2:.2f}")
 
-        self.stats_table.item(7, 1).setText(f"{t_calc:.4f}")
-        self.stats_table.item(8, 1).setText(f"{t_table:.4f} (" + ("Норма" if t_calc < t_table else "Сдвиг!") + ")")
+        # t-критерий (строки 8 и 9)
+        self.stats_table.item(8, 1).setText(f"{t_calc:.4f}")
+        t_status = "Норма — сдвига нет" if t_calc < t_table else "Не норма — значимый сдвиг"
+        self.stats_table.item(9, 1).setText(f"{t_table:.4f} ({t_status})")
         color_t = QColor("#dcfce7") if t_calc < t_table else QColor("#fee2e2")
-        self.stats_table.item(7, 1).setBackground(color_t)
         self.stats_table.item(8, 1).setBackground(color_t)
+        self.stats_table.item(9, 1).setBackground(color_t)
 
+        # F-критерий (строки 11 и 12)
         if norm_stdev > 0:
-            self.stats_table.item(9, 1).setText(f"{f_calc:.4f}")
-            self.stats_table.item(10, 1).setText(
-                f"{f_table:.4f} (" + ("Норма" if f_calc < f_table else "Превышение!") + ")")
+            self.stats_table.item(11, 1).setText(f"{f_calc:.4f}")
+            f_status = "Норма — СКО в пределах норматива" if f_calc < f_table else "Не норма — превышение норматива СКО"
+            self.stats_table.item(12, 1).setText(f"{f_table:.4f} ({f_status})")
             color_f = QColor("#dcfce7") if f_calc < f_table else QColor("#fee2e2")
-            self.stats_table.item(9, 1).setBackground(color_f)
-            self.stats_table.item(10, 1).setBackground(color_f)
+            self.stats_table.item(11, 1).setBackground(color_f)
+            self.stats_table.item(12, 1).setBackground(color_f)
         else:
-            self.stats_table.item(9, 1).setText("- (Укажите норматив)")
-            self.stats_table.item(10, 1).setText("-")
-            self.stats_table.item(9, 1).setBackground(Qt.GlobalColor.white)
-            self.stats_table.item(10, 1).setBackground(Qt.GlobalColor.white)
+            self.stats_table.item(11, 1).setText("- (Укажите норматив)")
+            self.stats_table.item(12, 1).setText("-")
+            self.stats_table.item(11, 1).setBackground(Qt.GlobalColor.white)
+            self.stats_table.item(12, 1).setBackground(Qt.GlobalColor.white)
 
     def _update_plot(self):
         try:
