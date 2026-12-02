@@ -726,6 +726,8 @@ class RecalcPage(QWidget):
 
     def _update_statistics(self, c_chem, c_calc, dc):
         m = len(dc)
+
+        # --- Вырожденный случай: меньше 2 активных точек ---
         if m < 2:
             for row in [0, 1, 2, 3, 4, 5, 6, 8, 9, 11, 12]:
                 try:
@@ -737,8 +739,9 @@ class RecalcPage(QWidget):
 
         max_val, min_val = np.max(c_chem), np.min(c_chem)
         mean_dc, stdev_dc = np.mean(dc), np.std(dc, ddof=1)
-        rel_mean = (mean_dc * 2) / (max_val + min_val) if (max_val + min_val) != 0 else 0
-        rel_stdev = (stdev_dc * 2) / (max_val + min_val) if (max_val + min_val) != 0 else 0
+        denom = (max_val + min_val) / 2
+        rel_mean = mean_dc / denom if denom != 0 else 0
+        rel_stdev = stdev_dc / denom if denom != 0 else 0
 
         x, y = np.array(c_chem), np.array(c_calc)
         sum_xy = np.sum((x - np.mean(x)) * (y - np.mean(y)))
@@ -746,6 +749,7 @@ class RecalcPage(QWidget):
         sum_y2 = np.sum((y - np.mean(y)) ** 2)
         r2 = (sum_xy ** 2) / (sum_x2 * sum_y2) if (sum_x2 != 0 and sum_y2 != 0) else 0.0
 
+        # --- t-критерий (Стьюдент) ---
         t_calc = (abs(mean_dc) * np.sqrt(m)) / stdev_dc if stdev_dc != 0 else 0
         try:
             import scipy.stats as stats
@@ -754,6 +758,7 @@ class RecalcPage(QWidget):
         except ImportError:
             t_table, has_scipy = 0.0, False
 
+        # --- F-критерий (Фишер) ---
         try:
             norm_stdev = float(self.norm_stdev_edit.text().replace(',', '.'))
         except ValueError:
@@ -772,35 +777,54 @@ class RecalcPage(QWidget):
         else:
             f_calc, f_table = 0.0, 0.0
 
+        # --- Строки 0–6: базовые величины ---
         self.stats_table.item(0, 1).setText(f"{mean_dc:.4f}")
         self.stats_table.item(1, 1).setText(f"{rel_mean * 100:.2f}")
         self.stats_table.item(2, 1).setText(f"{stdev_dc:.4f}")
         self.stats_table.item(3, 1).setText(f"{rel_stdev * 100:.2f}")
         self.stats_table.item(4, 1).setText(f"{min_val:.2f}")
         self.stats_table.item(5, 1).setText(f"{max_val:.2f}")
-        self.stats_table.item(6, 1).setText(f"{(max_val + min_val) / 2:.2f}")
+        self.stats_table.item(6, 1).setText(f"{denom:.2f}")
 
-        # t-критерий (строки 8 и 9)
-        self.stats_table.item(8, 1).setText(f"{t_calc:.4f}")
-        t_status = "Норма — сдвига нет" if t_calc < t_table else "Не норма — значимый сдвиг"
-        self.stats_table.item(9, 1).setText(f"{t_table:.4f} ({t_status})")
-        color_t = QColor("#dcfce7") if t_calc < t_table else QColor("#fee2e2")
-        self.stats_table.item(8, 1).setBackground(color_t)
-        self.stats_table.item(9, 1).setBackground(color_t)
-
-        # F-критерий (строки 11 и 12)
-        if norm_stdev > 0:
-            self.stats_table.item(11, 1).setText(f"{f_calc:.4f}")
-            f_status = "Норма" if f_calc < f_table else "Не норма"
-            self.stats_table.item(12, 1).setText(f"{f_table:.4f} ({f_status})")
-            color_f = QColor("#dcfce7") if f_calc < f_table else QColor("#fee2e2")
-            self.stats_table.item(11, 1).setBackground(color_f)
-            self.stats_table.item(12, 1).setBackground(color_f)
+        # --- Строки 8–9: t-критерий (2 состояния + вырожденное) ---
+        if stdev_dc == 0:
+            self.stats_table.item(8, 1).setText("-")
+            self.stats_table.item(9, 1).setText("- (не определено)")
+            self.stats_table.item(8, 1).setBackground(Qt.GlobalColor.white)
+            self.stats_table.item(9, 1).setBackground(Qt.GlobalColor.white)
         else:
-            self.stats_table.item(11, 1).setText("- (Укажите норматив)")
-            self.stats_table.item(12, 1).setText("-")
+            self.stats_table.item(8, 1).setText(f"{t_calc:.4f}")
+            if t_calc < t_table:
+                self.stats_table.item(9, 1).setText(f"{t_table:.4f} · Норма (сдвига нет)")
+                color_t = QColor("#dcfce7")  # зелёный
+            else:
+                self.stats_table.item(9, 1).setText(f"{t_table:.4f} · Не норма (сдвиг значим)")
+                color_t = QColor("#fee2e2")  # красный
+            self.stats_table.item(8, 1).setBackground(color_t)
+            self.stats_table.item(9, 1).setBackground(color_t)
+
+        # --- Строки 11–12: F-критерий (3 состояния + «не задан») ---
+        if norm_stdev <= 0:
+            self.stats_table.item(11, 1).setText("-")
+            self.stats_table.item(12, 1).setText("- (нет норматива)")
             self.stats_table.item(11, 1).setBackground(Qt.GlobalColor.white)
             self.stats_table.item(12, 1).setBackground(Qt.GlobalColor.white)
+        else:
+            self.stats_table.item(11, 1).setText(f"{f_calc:.4f}")
+            if f_calc <= 1.0:
+                # Зона 1: СКО уже не больше норматива
+                self.stats_table.item(12, 1).setText(f"{f_table:.4f} · Норма (СКО ≤ норм.)")
+                color_f = QColor("#dcfce7")  # зелёный
+            elif f_calc < f_table:
+                # Зона 2: превышение есть, но статистически незначимо
+                self.stats_table.item(12, 1).setText(f"{f_table:.4f} · Норма (превыш. незнач.)")
+                color_f = QColor("#fef9c3")  # жёлтый
+            else:
+                # Зона 3: превышение значимо
+                self.stats_table.item(12, 1).setText(f"{f_table:.4f} · Не норма (значимо)")
+                color_f = QColor("#fee2e2")  # красный
+            self.stats_table.item(11, 1).setBackground(color_f)
+            self.stats_table.item(12, 1).setBackground(color_f)
 
     def _update_plot(self):
         try:
