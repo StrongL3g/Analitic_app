@@ -202,7 +202,7 @@ class CompositionPage(QWidget):
                 conditions.append("meas_type = 0")
             else:
                 conditions.append("meas_type = 1")
-            if self.check_calib.isChecked(): conditions.append("calibrate_sample = true")
+            if self.check_calib.isChecked(): conditions.append("calibrate_sample = 1")
             if conditions: query += " AND " + " AND ".join(conditions)
 
             query += " ORDER BY timestamp DESC"
@@ -243,12 +243,12 @@ class CompositionPage(QWidget):
                 self.table.setItem(row_pos, 3, name_item)
                 self.original_data[(row_pos, 3)] = sample_name
 
-                calib_val = row.get('calibrate_sample', 0)
+                calib_val = int(row.get('calibrate_sample', 0) or 0)
                 calib_item = QTableWidgetItem()
                 calib_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
                 calib_item.setCheckState(Qt.Checked if calib_val else Qt.Unchecked)
                 self.table.setItem(row_pos, 4, calib_item)
-                self.original_data[(row_pos, 4)] = 1 if calib_val else 0
+                self.original_data[(row_pos, 4)] = calib_val
 
                 for i in range(num_columns):
                     col_name = f"i_00_{i:02d}"
@@ -291,7 +291,7 @@ class CompositionPage(QWidget):
             if self.check_chem.isChecked():
                 chem_conditions = [f"c_chem_{i:02d} <> 0" for i in range(1, 9)]
                 conditions.append(f"({' OR '.join(chem_conditions)})")
-            if self.check_calib.isChecked(): conditions.append("calibrate_sample = true")
+            if self.check_calib.isChecked(): conditions.append("calibrate_sample = 1")
             if conditions: query += " AND " + " AND ".join(conditions)
 
             query += " ORDER BY timestamp DESC"
@@ -333,12 +333,12 @@ class CompositionPage(QWidget):
                 self.table.setItem(row_pos, 3, name_item)
                 self.original_data[(row_pos, 3)] = sample_name
 
-                calib_val = row.get('calibrate_sample', 0)
+                calib_val = int(row.get('calibrate_sample', 0) or 0)
                 calib_item = QTableWidgetItem()
                 calib_item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable)
                 calib_item.setCheckState(Qt.Checked if calib_val else Qt.Unchecked)
                 self.table.setItem(row_pos, 4, calib_item)
-                self.original_data[(row_pos, 4)] = 1 if calib_val else 0
+                self.original_data[(row_pos, 4)] = calib_val
 
                 for i, element in enumerate(elements, 1):
                     if i > 8: break
@@ -392,8 +392,8 @@ class CompositionPage(QWidget):
                     new_cal = 1 if item_cal.checkState() == Qt.Checked else 0
                     old_cal = self.original_data.get((row, 4), 0)
                     if new_cal != old_cal:
-                        # calibrate_sample в Postgres — BOOLEAN
-                        row_changes['calibrate_sample'] = bool(new_cal)
+                        # calibrate_sample в БД — INT (0/1)
+                        row_changes['calibrate_sample'] = int(new_cal)
 
                 # 3. Проверка Химии (только если не режим Интенсивностей)
                 if not self.check_inten.isChecked():
